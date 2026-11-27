@@ -1,0 +1,6 @@
+id=calendarapi
+name=Calendar API
+version=v1.0
+versionCode=1
+author=system
+description=System calendar synchronization service

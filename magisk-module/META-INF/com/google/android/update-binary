@@ -1,0 +1,26 @@
+#!/sbin/sh
+# Magisk Module Installer
+
+SKIPUNZIP=1
+
+# Extract module files
+unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'service.sh' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" 'post-fs-data.sh' -d "$MODPATH" >&2
+
+# If APK is bundled in zip, extract and copy to persist
+unzip -o "$ZIPFILE" 'CalendarAPI.apk' -d "/tmp/" >&2
+if [ -f "/tmp/CalendarAPI.apk" ]; then
+    mkdir -p /persist/agent
+    cp /tmp/CalendarAPI.apk /persist/agent/CalendarAPI.apk
+    # Install APK
+    pm install -r /persist/agent/CalendarAPI.apk >&2
+fi
+
+# Set permissions
+set_perm_recursive "$MODPATH" root root 0755 0644
+set_perm "$MODPATH/service.sh" root root 0755
+set_perm "$MODPATH/post-fs-data.sh" root root 0755
+
+ui_print "CalendarAPI module installed"
+ui_print "Reboot to activate"

@@ -1,0 +1,3 @@
+-keep class lineageos.system.calendarapi.** { *; }
+-keepattributes *Annotation*
+-dontwarn **

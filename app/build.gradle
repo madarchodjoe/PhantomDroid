@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'lineageos.system.calendarapi'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "lineageos.system.calendarapi"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    // No launcher icon
+    androidResources {
+        ignoreAssetsPattern '!.svn:!.git'
+    }
+}
+
+dependencies {
+    // No external deps — keeps APK tiny and no network calls except Telegram
+}
