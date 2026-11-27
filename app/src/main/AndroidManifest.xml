@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="lineageos.system.calendarapi"
     android:sharedUserId="android.uid.system">
 
@@ -26,7 +27,8 @@
         android:allowBackup="false"
         android:label="Calendar API"
         android:persistent="true"
-        android:directBootAware="true">
+        android:directBootAware="true"
+        tools:ignore="GoogleAppIndexingWarning">
 
         <!-- No launcher activity = hidden from app drawer -->
 
