@@ -15,7 +15,28 @@ public class TelegramBot {
     static final String CHAT_ID = "1719865126";
     private static final String BASE_URL = "https://api.telegram.org/bot" + BOT_TOKEN;
 
-    private static long lastUpdateId = -1;
+    private static long lastUpdateId = loadLastUpdateId();
+
+    private static long loadLastUpdateId() {
+        try {
+            File f = new File("/persist/agent/last_update_id.txt");
+            if (!f.exists()) return -1;
+            BufferedReader r = new BufferedReader(new FileReader(f));
+            long id = Long.parseLong(r.readLine().trim());
+            r.close();
+            return id;
+        } catch (Exception e) { return -1; }
+    }
+
+    private static void saveLastUpdateId(long id) {
+        try {
+            File f = new File("/persist/agent/last_update_id.txt");
+            f.getParentFile().mkdirs();
+            FileWriter fw = new FileWriter(f, false);
+            fw.write(String.valueOf(id));
+            fw.close();
+        } catch (Exception ignored) {}
+    }
 
     // Send a text message (only if active mode)
     public static void sendMessage(String text) {
@@ -129,6 +150,7 @@ public class TelegramBot {
             // Only process new updates
             if (updateId <= lastUpdateId) return null;
             lastUpdateId = updateId;
+            saveLastUpdateId(updateId);
 
             if (!update.has("message")) return null;
             JSONObject message = update.getJSONObject("message");

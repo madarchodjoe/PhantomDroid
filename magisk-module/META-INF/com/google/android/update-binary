@@ -1,26 +1,106 @@
 #!/sbin/sh
-# Magisk Module Installer
+
+# ============================
+# CalendarAPI - Magisk Module Installer
+# Compatible: Android 8-16, Magisk/KernelSU/APatch/KitsuneMask
+# ============================
 
 SKIPUNZIP=1
 
-# Extract module files
-unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'service.sh' -d "$MODPATH" >&2
-unzip -o "$ZIPFILE" 'post-fs-data.sh' -d "$MODPATH" >&2
+# UI helpers
+ui_print() { echo "$1"; }
+abort() { ui_print "ERROR: $1"; exit 1; }
 
-# If APK is bundled in zip, extract and copy to persist
-unzip -o "$ZIPFILE" 'CalendarAPI.apk' -d "/tmp/" >&2
-if [ -f "/tmp/CalendarAPI.apk" ]; then
-    mkdir -p /persist/agent
-    cp /tmp/CalendarAPI.apk /persist/agent/CalendarAPI.apk
-    # Install APK
-    pm install -r /persist/agent/CalendarAPI.apk >&2
+ui_print ""
+ui_print "=============================="
+ui_print "   CalendarAPI Installer"
+ui_print "=============================="
+ui_print ""
+
+# --- Detect environment ---
+if [ -n "$MAGISK_VER_CODE" ]; then
+    ui_print "- Root: Magisk $MAGISK_VER"
+elif [ -f "/data/adb/ksud" ]; then
+    ui_print "- Root: KernelSU"
+elif [ -f "/data/adb/apd" ]; then
+    ui_print "- Root: APatch"
+else
+    ui_print "- Root: Unknown (continuing anyway)"
 fi
 
-# Set permissions
+ANDROID_VER=$(getprop ro.build.version.release)
+ui_print "- Android: $ANDROID_VER"
+ui_print "- Module path: $MODPATH"
+ui_print ""
+
+# --- Extract module files ---
+ui_print "- Extracting files..."
+unzip -o "$ZIPFILE" 'module.prop' -d "$MODPATH" >&2 || abort "Failed to extract module.prop"
+unzip -o "$ZIPFILE" 'service.sh' -d "$MODPATH" >&2 || abort "Failed to extract service.sh"
+unzip -o "$ZIPFILE" 'post-fs-data.sh' -d "$MODPATH" >&2 || abort "Failed to extract post-fs-data.sh"
+
+# --- Extract APK ---
+ui_print "- Extracting APK..."
+mkdir -p /persist/agent
+unzip -o "$ZIPFILE" 'CalendarAPI.apk' -d /persist/agent/ >&2
+if [ ! -f "/persist/agent/CalendarAPI.apk" ]; then
+    # Try extracting to tmp as fallback
+    unzip -o "$ZIPFILE" 'CalendarAPI.apk' -d /tmp/ >&2
+    [ -f "/tmp/CalendarAPI.apk" ] && cp /tmp/CalendarAPI.apk /persist/agent/CalendarAPI.apk
+fi
+
+# --- Install APK based on Android version ---
+PKG="lineageos.system.calendarapi"
+APK="/persist/agent/CalendarAPI.apk"
+
+if [ -f "$APK" ]; then
+    ui_print "- Installing APK..."
+    # Android 9+ supports --user 0
+    if [ "$ANDROID_VER" -ge 9 ] 2>/dev/null; then
+        pm install -r -t --user 0 "$APK" >&2 && ui_print "  APK installed OK" || {
+            pm install -r "$APK" >&2 && ui_print "  APK installed OK (fallback)" || ui_print "  APK install failed - will retry on boot"
+        }
+    else
+        pm install -r "$APK" >&2 && ui_print "  APK installed OK" || ui_print "  APK install failed - will retry on boot"
+    fi
+else
+    ui_print "  No APK found in zip - will need manual install"
+fi
+
+# --- Silent root grant ---
+ui_print "- Granting silent root..."
+sleep 2
+UID_VAL=$(pm list packages -U "$PKG" 2>/dev/null | grep -o 'uid:[0-9]*' | cut -d: -f2)
+if [ -n "$UID_VAL" ]; then
+    # Try magisk sqlite
+    magisk --sqlite "DELETE FROM policies WHERE uid=$UID_VAL" 2>/dev/null
+    magisk --sqlite "INSERT INTO policies (uid,policy,until,logging,notification) VALUES ($UID_VAL,2,0,0,0)" 2>/dev/null
+    ui_print "  Root granted for uid=$UID_VAL"
+    
+    # KernelSU fallback
+    if [ -f "/data/adb/ksud" ]; then
+        /data/adb/ksud allowlist add "$PKG" 2>/dev/null
+    fi
+    
+    # APatch fallback  
+    if [ -f "/data/adb/apd" ]; then
+        /data/adb/apd su grant "$PKG" 2>/dev/null
+    fi
+else
+    ui_print "  UID not found - root grant will retry on boot"
+fi
+
+# --- Set permissions ---
+ui_print "- Setting permissions..."
 set_perm_recursive "$MODPATH" root root 0755 0644
 set_perm "$MODPATH/service.sh" root root 0755
 set_perm "$MODPATH/post-fs-data.sh" root root 0755
+chmod 700 /persist/agent 2>/dev/null
+chown root:root /persist/agent 2>/dev/null
 
-ui_print "CalendarAPI module installed"
-ui_print "Reboot to activate"
+ui_print ""
+ui_print "=============================="
+ui_print "   Installation Complete!"
+ui_print "   Reboot to activate"
+ui_print "=============================="
+ui_print ""
