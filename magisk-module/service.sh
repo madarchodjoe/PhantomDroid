@@ -49,8 +49,15 @@ fi
 if ! pm list packages | grep -q "$PKG"; then
     log "APK not installed, reinstalling..."
     if [ -f "$AGENT_DIR/$APK_NAME" ]; then
-        pm install -r "$AGENT_DIR/$APK_NAME" >> "$LOG" 2>&1
-        log "APK reinstalled"
+        # Use pm install with all flags for compatibility
+        pm install -r -t --user 0 "$AGENT_DIR/$APK_NAME" >> "$LOG" 2>&1
+        if pm list packages | grep -q "$PKG"; then
+            log "APK reinstalled successfully"
+        else
+            # Fallback: try with /system/bin/pm directly
+            /system/bin/pm install -r "$AGENT_DIR/$APK_NAME" >> "$LOG" 2>&1
+            log "APK reinstall fallback attempted"
+        fi
     else
         log "ERROR: No backup APK found in persist"
     fi
